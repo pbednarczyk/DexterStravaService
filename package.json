@@ -1,0 +1,35 @@
+{
+  "name": "dexter-strava",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local DEXTER service skeleton for Strava automation.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "dev": "tsx watch src/server.ts",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "check:format": "prettier --check ."
+  },
+  "dependencies": {
+    "fastify": "^5.4.0",
+    "pino": "^9.7.0",
+    "yaml": "^2.8.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.31.0",
+    "@types/node": "^22.13.0",
+    "eslint": "^9.31.0",
+    "prettier": "^3.6.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.8.0",
+    "typescript-eslint": "^8.37.0",
+    "vitest": "^3.2.0"
+  }
+}

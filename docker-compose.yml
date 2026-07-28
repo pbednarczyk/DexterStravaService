@@ -1,0 +1,21 @@
+services:
+  dexter-strava:
+    build: .
+    image: dexter-strava:local
+    container_name: dexter-strava
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      CONFIG_PATH: /app/config/config.yaml
+    ports:
+      - "${HOST_PORT:-3000}:3000"
+    volumes:
+      - ./config/config.example.yaml:/app/config/config.yaml:ro
+      - ./data:/app/data
+      - ./logs:/app/logs
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
