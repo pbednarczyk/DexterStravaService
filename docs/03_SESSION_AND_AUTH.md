@@ -13,13 +13,17 @@ Nie używamy osobnego pliku z wyeksportowanymi cookies jako podstawowego mechani
 ## 2. Pierwsze logowanie
 
 1. Operator zatrzymuje automatyczne zadania.
-2. Uruchamia komendę `login`.
+2. Uruchamia komendę `npm run session:login`.
 3. Chromium startuje w trybie headed na profilu produkcyjnym.
 4. Operator ręcznie loguje się do Stravy.
 5. Operator sprawdza, czy feed jest widoczny.
 6. Zamyka przeglądarkę kontrolowanym mechanizmem serwisu.
 7. Serwis zapisuje stan profilu na wolumenie.
 8. Test sesji uruchamia się ponownie w nowym kontekście.
+
+Na Etapie 3 komenda logowania nie sprawdza jeszcze, czy sesja jest poprawna. Jej
+zadaniem jest tylko otwarcie headed Chromium na trwałym profilu i umożliwienie
+operatorowi ręcznego logowania.
 
 ## 3. Wykrywanie sesji
 
@@ -68,6 +72,10 @@ Profil zawiera dane wrażliwe. Backup:
 - powinien być przechowywany lokalnie,
 - powinien mieć ograniczone prawa plików,
 - może być zaszyfrowany na poziomie nośnika lub archiwum.
+
+Domyślny lokalny katalog profilu to `data/browser-profile`, a w kontenerze
+`/app/data/browser-profile`. Katalog pozostaje poza Git i powinien być montowany
+jako trwały wolumen.
 
 ## 7. Czego nie robimy
 

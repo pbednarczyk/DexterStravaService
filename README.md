@@ -2,8 +2,8 @@
 
 Lokalny serwis automatyzujący rozdawanie Kudos na Stravie przy użyciu istniejącej, trwałej sesji przeglądarki.
 
-> Status: szkielet aplikacji z Etapu 2  
-> Implementacja: Fastify API, walidowana konfiguracja, logger, testy i Docker  
+> Status: Browser Engine z Etapu 3  
+> Implementacja: Fastify API, walidowana konfiguracja, logger, testy, Docker i Playwright Persistent Context  
 > Zasada projektu: **better done than perfect**
 
 ## Po co powstaje
@@ -73,6 +73,7 @@ Wymagany runtime dla lokalnego uruchomienia: Node.js LTS 22 lub nowszy.
 
 ```bash
 npm install
+npx playwright install chromium
 npm run build
 npm test
 npm start
@@ -105,3 +106,42 @@ Domyślny `docker-compose.yml` montuje przykładową konfigurację z
 `config/config.example.yaml` jako `/app/config/config.yaml`. Właściwy plik
 `config/config.yaml` oraz `.env` są ignorowane przez Git i nie powinny zawierać
 sekretów w repozytorium.
+
+## Browser Engine i ręczne logowanie
+
+Serwis używa Playwright `chromium.launchPersistentContext()` z profilem zapisanym
+w `data/browser-profile`. Ten katalog jest ignorowany przez Git i zawiera dane
+sesji, więc należy traktować go jak dane prywatne.
+
+Lokalne ręczne logowanie:
+
+```bash
+npm install
+npx playwright install chromium
+cp config/config.example.yaml config/config.yaml
+BROWSER_HEADLESS=false BROWSER_PROFILE_PATH=./data/browser-profile npm run session:login
+```
+
+Komenda otwiera `https://www.strava.com/login` w trybie headed i czeka do
+zamknięcia okna, naciśnięcia Enter w terminalu albo sygnału `SIGINT`/`SIGTERM`.
+Nie wpisuje loginu ani hasła, nie automatyzuje 2FA i nie obchodzi CAPTCHA.
+
+Proces lokalne logowanie -> kontener:
+
+1. Uruchom `npm run session:login` lokalnie z `BROWSER_PROFILE_PATH=./data/browser-profile`.
+2. Zaloguj się ręcznie w otwartym Chromium.
+3. Zamknij okno lub naciśnij Enter, żeby context zamknął się kontrolowanie.
+4. Uruchom kontener:
+
+```bash
+docker compose up --build
+```
+
+Compose montuje `./data/browser-profile` do `/app/data/browser-profile`, więc
+kontener używa tego samego trwałego profilu. Na tym etapie Docker jest
+weryfikowany w trybie headless; VNC/noVNC ani zdalny ekran logowania nie są
+zaimplementowane.
+
+Screenshoty diagnostyczne Browser Engine zapisuje w `data/screenshots` dopiero
+po wywołaniu metody diagnostycznej. Nie są wykonywane automatycznie przy każdym
+starcie.

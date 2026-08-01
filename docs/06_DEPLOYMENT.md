@@ -80,6 +80,7 @@ services:
     environment:
       TZ: Europe/Warsaw
       CONFIG_PATH: /app/config/config.yaml
+      BROWSER_HEADLESS: "true"
       API_TOKEN: ${DEXTER_STRAVA_API_TOKEN}
       MQTT_PASSWORD: ${MQTT_PASSWORD}
     volumes:
@@ -98,6 +99,9 @@ browser:
   headless: true
   profilePath: /app/data/browser-profile
   navigationTimeoutMs: 30000
+  viewport:
+    width: 1440
+    height: 900
 
 kudos:
   enabled: true
@@ -126,7 +130,37 @@ mqtt:
   topicPrefix: dexter/strava
 ```
 
-## 7. Migracja pomiędzy hostami
+## 7. Ręczne logowanie i profil
+
+Etap 3 zakłada najprostszy przepływ:
+
+1. lokalnie zainstaluj Chromium Playwrighta:
+
+```bash
+npm install
+npx playwright install chromium
+```
+
+2. uruchom headed Chromium z trwałym profilem:
+
+```bash
+BROWSER_HEADLESS=false BROWSER_PROFILE_PATH=./data/browser-profile npm run session:login
+```
+
+3. zaloguj się ręcznie do Stravy,
+4. zamknij okno albo naciśnij Enter w terminalu,
+5. uruchom kontener:
+
+```bash
+docker compose up --build
+```
+
+`docker-compose.yml` montuje `./data/browser-profile` jako
+`/app/data/browser-profile`, więc kontener korzysta z profilu przygotowanego
+lokalnie. W Dockerze na tym etapie wspierany jest tryb headless. Nie ma VNC,
+noVNC, zdalnego dashboardu ani automatycznego logowania.
+
+## 8. Migracja pomiędzy hostami
 
 1. zatrzymaj kontener,
 2. skopiuj konfigurację,

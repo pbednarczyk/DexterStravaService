@@ -37,13 +37,13 @@ Statusy:
 
 ## Etap 3: Browser Engine
 
-- [ ] instalacja Playwright
-- [ ] persistent context
-- [ ] wolumen profilu
-- [ ] tryb headed/headless
-- [ ] kontrolowane zamykanie
-- [ ] screenshot błędu
-- [ ] komenda `session:login`
+- [x] instalacja Playwright
+- [x] persistent context
+- [x] wolumen profilu
+- [x] tryb headed/headless
+- [x] kontrolowane zamykanie
+- [x] screenshot błędu
+- [x] komenda `session:login`
 
 **Akceptacja:** ręczne logowanie przetrwa restart kontenera.
 

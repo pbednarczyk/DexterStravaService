@@ -21,6 +21,10 @@ Z użyciem przygotowanych fixture HTML, bez wykonywania akcji na Stravie:
 - zmiana tekstu przycisku,
 - duplikat aktywności po scrollu.
 
+Dla Browser Engine test integracyjny uruchamia Playwright Persistent Context w
+katalogu tymczasowym, otwiera lokalną stronę HTTP i potwierdza zachowanie
+`localStorage` po restarcie contextu. Test nie korzysta ze Stravy ani internetu.
+
 ## 3. Testy end-to-end
 
 Wykonywane ręcznie:
@@ -74,7 +78,7 @@ Wykonywane ręcznie:
 - sekrety w `.env` lub secrets hosta,
 - profil poza repozytorium,
 - logi bez cookies,
-- screenshoty traktowane jako dane prywatne,
+- screenshoty traktowane jako dane prywatne i zapisywane poza repozytorium,
 - ograniczone prawa katalogów,
 - obrazy bazowe regularnie aktualizowane.
 

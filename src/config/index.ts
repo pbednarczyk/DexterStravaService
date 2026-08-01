@@ -16,6 +16,15 @@ const DEFAULT_CONFIG: AppConfig = {
   paths: {
     dataDir: "./data",
     logsDir: "./logs"
+  },
+  browser: {
+    headless: true,
+    profilePath: "./data/browser-profile",
+    navigationTimeoutMs: 30000,
+    viewport: {
+      width: 1440,
+      height: 900
+    }
   }
 };
 
@@ -47,6 +56,31 @@ function mergeConfig(fileConfig: RawConfig): RawConfig {
     paths: {
       ...DEFAULT_CONFIG.paths,
       ...(typeof fileConfig.paths === "object" ? fileConfig.paths : {})
+    },
+    browser: {
+      ...DEFAULT_CONFIG.browser,
+      ...(typeof fileConfig.browser === "object" ? fileConfig.browser : {}),
+      headless:
+        process.env.BROWSER_HEADLESS ??
+        (fileConfig.browser as { headless?: unknown } | undefined)?.headless,
+      profilePath:
+        process.env.BROWSER_PROFILE_PATH ??
+        (fileConfig.browser as { profilePath?: unknown } | undefined)?.profilePath,
+      navigationTimeoutMs:
+        process.env.BROWSER_NAVIGATION_TIMEOUT_MS ??
+        (fileConfig.browser as { navigationTimeoutMs?: unknown } | undefined)?.navigationTimeoutMs,
+      viewport: {
+        ...DEFAULT_CONFIG.browser.viewport,
+        ...(typeof (fileConfig.browser as { viewport?: unknown } | undefined)?.viewport === "object"
+          ? (fileConfig.browser as { viewport: object }).viewport
+          : {}),
+        width:
+          process.env.BROWSER_VIEWPORT_WIDTH ??
+          (fileConfig.browser as { viewport?: { width?: unknown } } | undefined)?.viewport?.width,
+        height:
+          process.env.BROWSER_VIEWPORT_HEIGHT ??
+          (fileConfig.browser as { viewport?: { height?: unknown } } | undefined)?.viewport?.height
+      }
     }
   };
 }

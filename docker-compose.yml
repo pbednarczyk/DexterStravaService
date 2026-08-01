@@ -7,14 +7,20 @@ services:
       NODE_ENV: ${NODE_ENV:-production}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       CONFIG_PATH: /app/config/config.yaml
+      BROWSER_HEADLESS: ${BROWSER_HEADLESS:-true}
+      BROWSER_PROFILE_PATH: ${BROWSER_PROFILE_PATH:-/app/data/browser-profile}
+      BROWSER_NAVIGATION_TIMEOUT_MS: ${BROWSER_NAVIGATION_TIMEOUT_MS:-30000}
+      BROWSER_VIEWPORT_WIDTH: ${BROWSER_VIEWPORT_WIDTH:-1440}
+      BROWSER_VIEWPORT_HEIGHT: ${BROWSER_VIEWPORT_HEIGHT:-900}
     ports:
       - "${HOST_PORT:-3000}:3000"
     volumes:
       - ./config/config.example.yaml:/app/config/config.yaml:ro
-      - ./data:/app/data
+      - ./data/browser-profile:/app/data/browser-profile
+      - ./data/screenshots:/app/data/screenshots
       - ./logs:/app/logs
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/health"]
       interval: 30s
       timeout: 3s
       retries: 3

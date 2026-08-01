@@ -23,12 +23,21 @@ describe("loadConfig", () => {
         "  level: debug",
         "paths:",
         "  dataDir: /tmp/data",
-        "  logsDir: /tmp/logs"
+        "  logsDir: /tmp/logs",
+        "browser:",
+        "  headless: true",
+        "  profilePath: /tmp/profile",
+        "  navigationTimeoutMs: 10000",
+        "  viewport:",
+        "    width: 1280",
+        "    height: 720"
       ].join("\n")
     );
 
     vi.stubEnv("PORT", "3001");
     vi.stubEnv("LOG_LEVEL", "warn");
+    vi.stubEnv("BROWSER_HEADLESS", "false");
+    vi.stubEnv("BROWSER_NAVIGATION_TIMEOUT_MS", "30000");
 
     expect(loadConfig(configPath)).toEqual({
       server: {
@@ -41,6 +50,15 @@ describe("loadConfig", () => {
       paths: {
         dataDir: "/tmp/data",
         logsDir: "/tmp/logs"
+      },
+      browser: {
+        headless: false,
+        profilePath: "/tmp/profile",
+        navigationTimeoutMs: 30000,
+        viewport: {
+          width: 1280,
+          height: 720
+        }
       }
     });
   });
