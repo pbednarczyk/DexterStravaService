@@ -85,6 +85,14 @@ Healthcheck:
 curl http://localhost:3000/health
 ```
 
+Jeśli port `3000` jest już zajęty na hoście, uruchom Compose z innym portem:
+
+```powershell
+$env:HOST_PORT = "3100"
+docker compose up --build
+curl http://localhost:3100/health
+```
+
 Odpowiedź:
 
 ```json
@@ -120,6 +128,23 @@ npm install
 npx playwright install chromium
 cp config/config.example.yaml config/config.yaml
 BROWSER_HEADLESS=false BROWSER_PROFILE_PATH=./data/browser-profile npm run session:login
+```
+
+PowerShell na Windows nie obsługuje składni `VAR=value command`. Użyj:
+
+```powershell
+npm install
+npx playwright install chromium
+Copy-Item config/config.example.yaml config/config.yaml
+$env:BROWSER_HEADLESS = "false"
+$env:BROWSER_PROFILE_PATH = "./data/browser-profile"
+npm run session:login
+```
+
+Jednolinijkowo w PowerShell:
+
+```powershell
+$env:BROWSER_HEADLESS = "false"; $env:BROWSER_PROFILE_PATH = "./data/browser-profile"; npm run session:login
 ```
 
 Komenda otwiera `https://www.strava.com/login` w trybie headed i czeka do

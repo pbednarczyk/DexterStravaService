@@ -147,6 +147,14 @@ npx playwright install chromium
 BROWSER_HEADLESS=false BROWSER_PROFILE_PATH=./data/browser-profile npm run session:login
 ```
 
+PowerShell na Windows:
+
+```powershell
+$env:BROWSER_HEADLESS = "false"
+$env:BROWSER_PROFILE_PATH = "./data/browser-profile"
+npm run session:login
+```
+
 3. zaloguj się ręcznie do Stravy,
 4. zamknij okno albo naciśnij Enter w terminalu,
 5. uruchom kontener:

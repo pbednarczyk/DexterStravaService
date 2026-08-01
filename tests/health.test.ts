@@ -14,6 +14,15 @@ const config: AppConfig = {
   paths: {
     dataDir: "./data",
     logsDir: "./logs"
+  },
+  browser: {
+    headless: true,
+    profilePath: "./data/browser-profile",
+    navigationTimeoutMs: 30000,
+    viewport: {
+      width: 1440,
+      height: 900
+    }
   }
 };
 
