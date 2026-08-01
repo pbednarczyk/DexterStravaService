@@ -49,11 +49,14 @@ Statusy:
 
 ## Etap 4: Session Manager
 
-- [ ] detekcja zalogowania
-- [ ] detekcja strony logowania
-- [ ] status `login_required`
-- [ ] `POST /api/v1/session/check`
-- [ ] logi i rezultat
+- [x] detekcja zalogowania
+- [x] detekcja strony logowania
+- [x] status `login_required`
+- [x] status `verification_required`
+- [x] niejednoznaczny ekran jako `error`
+- [x] `POST /api/v1/session/check`
+- [x] komenda `session:check`
+- [x] logi i rezultat
 
 **Akceptacja:** pusty profil zwraca `login_required`, poprawny profil `authenticated`.
 

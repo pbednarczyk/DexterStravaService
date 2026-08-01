@@ -8,6 +8,8 @@
 - mapowanie RunResult do MQTT,
 - blokada równoległych zadań,
 - maskowanie sekretów w logach.
+- klasyfikacja sesji Stravy na podstawie bezpiecznych sygnałów,
+- kody wyjścia CLI `session:check`.
 
 ## 2. Testy integracyjne lokalne
 
@@ -24,6 +26,16 @@ Z użyciem przygotowanych fixture HTML, bez wykonywania akcji na Stravie:
 Dla Browser Engine test integracyjny uruchamia Playwright Persistent Context w
 katalogu tymczasowym, otwiera lokalną stronę HTTP i potwierdza zachowanie
 `localStorage` po restarcie contextu. Test nie korzysta ze Stravy ani internetu.
+
+Dla Session Managera testy używają lokalnych fixture HTML:
+
+- `authenticated.html`,
+- `login.html`,
+- `verification.html`,
+- `unknown.html`.
+
+Automatyczne testy nie wykonują requestów do Stravy. Realne sprawdzenie profilu
+jest testem manualnym przez `npm run session:check`.
 
 ## 3. Testy end-to-end
 
@@ -51,7 +63,7 @@ Wykonywane ręcznie:
 ### E2E-04 Wygaśnięta sesja
 
 - użyj pustego profilu,
-- uruchom zadanie,
+- uruchom `npm run session:check`,
 - potwierdź `login_required`,
 - potwierdź brak prób wpisania danych.
 

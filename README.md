@@ -2,7 +2,7 @@
 
 Lokalny serwis automatyzujący rozdawanie Kudos na Stravie przy użyciu istniejącej, trwałej sesji przeglądarki.
 
-> Status: Browser Engine z Etapu 3  
+> Status: Session Manager z Etapu 4  
 > Implementacja: Fastify API, walidowana konfiguracja, logger, testy, Docker i Playwright Persistent Context  
 > Zasada projektu: **better done than perfect**
 
@@ -170,3 +170,49 @@ zaimplementowane.
 Screenshoty diagnostyczne Browser Engine zapisuje w `data/screenshots` dopiero
 po wywołaniu metody diagnostycznej. Nie są wykonywane automatycznie przy każdym
 starcie.
+
+## Sprawdzanie sesji Stravy
+
+Session Manager sprawdza profil Chromium przez otwarcie:
+
+```text
+https://www.strava.com/dashboard
+```
+
+Nie loguje użytkownika, nie wpisuje danych i nie czyta cookies ani localStorage.
+
+CLI:
+
+```bash
+npm run session:check
+```
+
+Kody wyjścia:
+
+- `0` - `authenticated`
+- `2` - `login_required`
+- `3` - `verification_required`
+- `1` - błąd techniczny albo niejednoznaczny stan
+
+REST:
+
+```bash
+curl -X POST http://localhost:3000/api/v1/session/check
+```
+
+PowerShell z lokalnym profilem:
+
+```powershell
+$env:BROWSER_PROFILE_PATH = "./data/browser-profile"
+npm run session:check
+curl.exe -X POST http://localhost:3000/api/v1/session/check
+```
+
+Procedura manualna:
+
+1. Pusty profil: `npm run session:check` powinien zwrócić `login_required`.
+2. Odnowienie sesji: `npm run session:login`, ręczne logowanie, potem `npm run session:check`.
+3. Po restarcie procesu `npm run session:check` powinien nadal zwrócić `authenticated`, jeżeli profil zawiera ważną sesję.
+
+Screenshot diagnostyczny powstaje tylko dla `verification_required`, stanu
+niejednoznacznego lub błędu technicznego po załadowaniu strony.

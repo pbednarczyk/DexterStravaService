@@ -1,17 +1,26 @@
-Pracujesz nad repozytorium **DEXTER Strava Service**:
+Pracujesz nad repozytorium:
 
 `https://github.com/pbednarczyk/DexterStravaService`
 
-Etap 2 został zakończony sukcesem:
+Etapy 1, 2 i 3 są zakończone.
 
-- aplikacja Node.js + TypeScript działa,
-- Fastify startuje,
-- konfiguracja jest walidowana,
-- logger działa,
-- testy działają,
-- obraz Docker się buduje,
-- kontener startuje,
-- `GET /health` odpowiada poprawnie.
+Aktualnie projekt posiada:
+
+- Node.js + TypeScript,
+- Fastify,
+- konfigurację walidowaną przez Zod,
+- logger Pino,
+- testy Vitest,
+- Docker i Docker Compose,
+- działający endpoint `GET /health`,
+- Playwright,
+- Browser Engine oparty o `chromium.launchPersistentContext()`,
+- trwały profil Chromium,
+- tryb headed i headless,
+- screenshoty diagnostyczne,
+- blokadę równoległego użycia profilu,
+- CLI `npm run session:login`,
+- test trwałości profilu.
 
 ## Najpierw przeczytaj
 
@@ -20,283 +29,424 @@ Etap 2 został zakończony sukcesem:
 3. `docs/01_ARCHITECTURE.md`
 4. `docs/02_REQUIREMENTS.md`
 5. `docs/03_SESSION_AND_AUTH.md`
-6. `docs/06_DEPLOYMENT.md`
-7. `docs/07_TESTING_AND_SECURITY.md`
-8. `docs/08_ROADMAP.md`
-9. `adr/ADR-001-persistent-playwright-session.md`
+6. `docs/07_TESTING_AND_SECURITY.md`
+7. `docs/08_ROADMAP.md`
+8. `src/browser/browser-engine.ts`
+9. `src/cli/session-login.ts`
+10. `src/config/schema.ts`
 
-## Aktualne zadanie
+# Aktualne zadanie
 
 Zrealizuj wyłącznie:
 
-# Etap 3: Browser Engine
+# Etap 4: Session Manager
 
-Celem etapu jest przygotowanie warstwy Playwright, która uruchamia Chromium z trwałym profilem użytkownika oraz umożliwia ręczne zalogowanie do Stravy.
+Celem etapu jest określenie, czy profil Chromium posiada poprawną, zalogowaną sesję Stravy.
 
-Na tym etapie nie implementuj jeszcze wykrywania sesji ani skanowania feedu.
+Nie implementuj jeszcze skanowania feedu ani rozdawania Kudos.
 
 ## Zakres prac
 
-### 1. Instalacja Playwright
+### 1. Utwórz Session Manager
 
-Dodaj Playwright jako zależność projektu.
-
-Użyj Chromium dostarczanego i zarządzanego przez Playwright.
-
-Dockerfile musi zostać dostosowany tak, aby obraz zawierał:
-
-- Chromium,
-- biblioteki systemowe wymagane przez Playwright,
-- wszystkie zależności aplikacji.
-
-Preferuj oficjalny obraz Playwright albo wieloetapowy Dockerfile bazujący na kompatybilnym obrazie Microsoft Playwright.
-
-Nie używaj Alpine dla runtime z Chromium, jeśli powoduje to problemy kompatybilności.
-
-### 2. Browser Engine
-
-Utwórz moduł odpowiedzialny za uruchamianie przeglądarki.
-
-Proponowana lokalizacja:
+Proponowana struktura:
 
 ```text
-src/browser/
-  browser-engine.ts
-  browser-options.ts
-  browser-errors.ts
+src/session/
+  session-manager.ts
+  session-state.ts
+  session-result.ts
+  session-errors.ts
 ```
 
-Browser Engine powinien:
+Session Manager powinien korzystać z istniejącego `BrowserEngine`.
 
-- używać `chromium.launchPersistentContext()`,
-- korzystać z katalogu profilu określonego w konfiguracji,
-- obsługiwać tryb `headless: true/false`,
-- ustawiać timeout nawigacji,
-- umożliwiać otwarcie pojedynczej strony,
-- poprawnie zamykać context,
-- zabezpieczać przed równoległym użyciem tego samego profilu,
-- logować start i zamknięcie Chromium,
-- nie logować cookies ani danych sesji.
+Nie uruchamiaj Chromium bezpośrednio z modułu Session Manager.
 
-### 3. Trwały profil Chromium
+### 2. Model stanu sesji
 
-Dodaj konfigurację:
+Dodaj jawny typ:
 
-```yaml
-browser:
-  headless: true
-  profilePath: /app/data/browser-profile
-  navigationTimeoutMs: 30000
-  viewport:
-    width: 1440
-    height: 900
+```ts
+type SessionState =
+  "unknown" | "checking" | "authenticated" | "login_required" | "verification_required" | "error";
 ```
 
-Wymagania:
+Możesz użyć enuma lub union type, zgodnie ze stylem projektu.
 
-- katalog profilu musi być tworzony automatycznie,
-- profil musi być zapisywany na trwałym wolumenie,
-- restart kontenera nie może usuwać profilu,
-- `data/browser-profile` musi pozostać poza Git,
-- Docker Compose musi montować ten katalog jako wolumen.
+Dodaj wynik sprawdzenia:
 
-### 4. Tryb ręcznego logowania
+```ts
+type SessionCheckResult = {
+  state: SessionState;
+  checkedAt: string;
+  currentUrl: string;
+  reason?: string;
+};
+```
 
-Dodaj komendę CLI:
+Nie zapisuj w wyniku:
+
+- cookies,
+- tokenów,
+- zawartości localStorage,
+- pełnego HTML strony,
+- danych logowania.
+
+### 3. Sprawdzanie sesji
+
+Session Manager powinien:
+
+1. uruchomić Browser Engine,
+2. otworzyć stronę Stravy dostępną dla zalogowanego użytkownika,
+3. poczekać na zakończenie przekierowań,
+4. określić stan sesji,
+5. zwrócić `SessionCheckResult`,
+6. zamknąć Browser Engine w bloku `finally`.
+
+Preferowany URL startowy:
+
+```text
+https://www.strava.com/dashboard
+```
+
+Jeżeli Strava używa innego stabilnego URL dla głównego feedu, można użyć lepszego odpowiednika, ale decyzję opisz w dokumentacji.
+
+## 4. Detekcja `authenticated`
+
+Nie opieraj się na jednym selektorze.
+
+Sesję uznaj za zalogowaną, gdy spełnione są co najmniej dwa niezależne sygnały, na przykład:
+
+- URL nie wskazuje `/login`,
+- brak formularza logowania,
+- widoczny jest element nawigacji użytkownika,
+- widoczna jest struktura feedu,
+- strona zawiera element dostępny tylko po zalogowaniu.
+
+Selektory Stravy umieść w jednym pliku:
+
+```text
+src/strava/selectors.ts
+```
+
+Na tym etapie plik może zawierać wyłącznie selektory potrzebne do detekcji sesji.
+
+Nie dodawaj jeszcze selektorów kart aktywności ani Kudos.
+
+### 5. Detekcja `login_required`
+
+Stan `login_required` powinien zostać zwrócony, gdy:
+
+- nastąpi przekierowanie na `/login`,
+- widoczny jest formularz logowania,
+- widoczny jest przycisk lub formularz logowania,
+- strona jednoznacznie wymaga zalogowania.
+
+Nie próbuj automatycznie logować użytkownika.
+
+Nie wpisuj loginu ani hasła.
+
+### 6. Detekcja `verification_required`
+
+Dodaj stan `verification_required` dla sytuacji takich jak:
+
+- dodatkowa weryfikacja konta,
+- CAPTCHA,
+- challenge bezpieczeństwa,
+- ekran potwierdzenia logowania,
+- nietypowa blokada bezpieczeństwa.
+
+Nie próbuj obchodzić żadnego z tych ekranów.
+
+W takiej sytuacji:
+
+- wykonaj screenshot diagnostyczny,
+- zwróć `verification_required`,
+- zakończ sprawdzanie.
+
+### 7. Niepewny stan
+
+Jeżeli nie można jednoznacznie stwierdzić stanu sesji:
+
+- nie zakładaj, że użytkownik jest zalogowany,
+- wykonaj screenshot,
+- zwróć `error` albo dedykowany bezpieczny stan,
+- zapisz krótki powód,
+- nie zapisuj pełnego HTML.
+
+Zasada:
+
+> brak pewności oznacza brak zgody na dalszą automatyzację.
+
+### 8. Endpoint REST
+
+Dodaj:
+
+```http
+POST /api/v1/session/check
+```
+
+Endpoint powinien:
+
+- uruchomić Session Manager,
+- zwrócić wynik sprawdzenia,
+- nie wymagać żadnych danych w body,
+- nie uruchamiać ręcznego logowania,
+- nie pozostawiać otwartego Chromium.
+
+Przykładowa odpowiedź:
+
+```json
+{
+  "state": "authenticated",
+  "checkedAt": "2026-08-02T00:00:00+02:00",
+  "currentUrl": "https://www.strava.com/dashboard"
+}
+```
+
+Przy `login_required` endpoint nadal może zwrócić HTTP `200`, ponieważ jest to poprawny wynik diagnostyczny, a nie błąd techniczny.
+
+Przy błędzie technicznym użyj odpowiedniego kodu `5xx`.
+
+### 9. Status aplikacji
+
+Rozszerz wewnętrzny stan aplikacji o ostatni wynik sprawdzenia sesji.
+
+Jeśli istnieje już endpoint statusu, dodaj do niego:
+
+```json
+{
+  "session": {
+    "state": "authenticated",
+    "checkedAt": "..."
+  }
+}
+```
+
+Jeżeli endpoint statusu nie istnieje jeszcze w aktualnym kodzie, nie twórz pełnego systemu statusów z Etapu 7. Wystarczy zachować ostatni wynik w prostym serwisie in-memory albo pominąć ten podpunkt i jasno to opisać.
+
+### 10. CLI do sprawdzania sesji
+
+Dodaj komendę:
+
+```bash
+npm run session:check
+```
+
+Powinna:
+
+- uruchomić Session Manager,
+- wypisać czytelny wynik,
+- zakończyć kodem `0` dla `authenticated`,
+- zakończyć kodem `2` dla `login_required`,
+- zakończyć kodem `3` dla `verification_required`,
+- zakończyć kodem `1` dla błędu technicznego.
+
+Nie wyświetlaj cookies ani danych przeglądarki.
+
+### 11. Logowanie
+
+Loguj:
+
+- rozpoczęcie sprawdzania,
+- wynik sprawdzania,
+- aktualny host i bezpieczną część URL,
+- czas trwania,
+- powód niepowodzenia.
+
+Nie loguj:
+
+- cookies,
+- nagłówków autoryzacyjnych,
+- localStorage,
+- tokenów,
+- treści formularzy,
+- danych użytkownika.
+
+### 12. Screenshoty
+
+Screenshot wykonuj tylko dla:
+
+- `verification_required`,
+- niejednoznacznego stanu,
+- błędu technicznego po załadowaniu strony.
+
+Nie wykonuj screenshotu dla normalnego:
+
+- `authenticated`,
+- `login_required`.
+
+### 13. Testy jednostkowe
+
+Dodaj testy dla:
+
+- rozpoznania URL logowania,
+- rozpoznania URL dashboardu,
+- mapowania sygnałów na `authenticated`,
+- mapowania sygnałów na `login_required`,
+- mapowania challenge na `verification_required`,
+- zachowania przy stanie niejednoznacznym,
+- zamykania Browser Engine w `finally`,
+- kodów wyjścia CLI.
+
+Nie korzystaj w testach jednostkowych z prawdziwej Stravy.
+
+### 14. Testy integracyjne
+
+Dodaj fixture lokalnych stron HTML:
+
+```text
+tests/fixtures/
+  authenticated.html
+  login.html
+  verification.html
+  unknown.html
+```
+
+Test integracyjny powinien uruchomić lokalny serwer testowy lub użyć `page.setContent()` i potwierdzić klasyfikację stanów.
+
+Nie wykonuj requestów do Stravy w automatycznych testach.
+
+### 15. Test manualny
+
+Udokumentuj ręczną procedurę:
+
+#### Pusty profil
+
+```bash
+npm run session:check
+```
+
+Oczekiwany wynik:
+
+```text
+login_required
+```
+
+#### Profil po ręcznym logowaniu
 
 ```bash
 npm run session:login
+npm run session:check
 ```
 
-Komenda powinna:
-
-1. uruchomić Chromium z tym samym trwałym profilem,
-2. działać w trybie headed,
-3. otworzyć:
+Oczekiwany wynik:
 
 ```text
-https://www.strava.com/login
+authenticated
 ```
 
-4. pozostawić przeglądarkę otwartą do momentu działania operatora,
-5. pozwolić użytkownikowi zalogować się ręcznie,
-6. nie wpisywać loginu ani hasła,
-7. nie automatyzować 2FA,
-8. nie próbować obchodzić CAPTCHA,
-9. po zamknięciu przeglądarki poprawnie zamknąć context i proces.
+#### Restart procesu
 
-Komenda może zakończyć się po:
+1. zaloguj się,
+2. zamknij aplikację,
+3. uruchom ponownie,
+4. wykonaj `session:check`.
 
-- ręcznym zamknięciu okna,
-- naciśnięciu Enter w terminalu,
-- odebraniu `SIGINT`,
-- odebraniu `SIGTERM`.
-
-Wybierz najprostsze stabilne rozwiązanie i opisz je w README.
-
-### 5. Tryb lokalny i Docker
-
-Tryb headed musi być możliwy do uruchomienia lokalnie podczas developmentu.
-
-W Dockerze na tym etapie wystarczy poprawne działanie trybu headless.
-
-Nie implementuj teraz:
-
-- VNC,
-- noVNC,
-- remote browser dashboard,
-- Chrome DevTools Proxy,
-- webowego ekranu logowania.
-
-Ręczne logowanie może być wykonane lokalnie poza Dockerem, pod warunkiem że używa tego samego katalogu profilu, który potem zostanie zamontowany do kontenera.
-
-Udokumentuj dokładny proces:
+Oczekiwany wynik:
 
 ```text
-lokalne logowanie → zapis profilu → uruchomienie kontenera z tym profilem
+authenticated
 ```
 
-### 6. Screenshot diagnostyczny
-
-Browser Engine powinien udostępniać metodę wykonania screenshotu.
-
-Przykładowo:
-
-```ts
-takeScreenshot(page, reason);
-```
-
-Wymagania:
-
-- screenshoty zapisywane w `/app/data/screenshots`,
-- nazwa zawiera timestamp i bezpieczną nazwę powodu,
-- katalog jest tworzony automatycznie,
-- screenshot nie jest wykonywany automatycznie przy każdym uruchomieniu,
-- metoda zostanie wykorzystana w późniejszych etapach.
-
-### 7. Graceful shutdown
-
-Przy `SIGINT` i `SIGTERM`:
-
-- aktywny Browser Context musi zostać zamknięty,
-- proces Chromium nie może zostać osierocony,
-- aplikacja powinna zakończyć się kontrolowanie.
-
-Nie implementuj jeszcze Run Coordinatora z Etapu 7. Wystarczy prosty mechanizm lifecycle dla Browser Engine.
-
-### 8. Testy
-
-Dodaj testy jednostkowe dla logiki niezależnej od prawdziwego Chromium, w szczególności:
-
-- budowanie opcji browsera,
-- walidacja ścieżek,
-- generowanie nazw screenshotów,
-- blokada ponownego uruchomienia Browser Engine,
-- poprawne resetowanie stanu po zamknięciu.
-
-Dodaj co najmniej jeden test integracyjny Playwright, który:
-
-1. uruchamia persistent context w katalogu tymczasowym,
-2. otwiera lokalną stronę lub `about:blank`,
-3. zapisuje prostą wartość do localStorage albo cookie,
-4. zamyka context,
-5. ponownie uruchamia context na tym samym katalogu,
-6. potwierdza zachowanie wartości.
-
-Test nie może korzystać ze Stravy ani wymagać internetu.
-
-### 9. Dokumentacja
+### 16. Dokumentacja
 
 Zaktualizuj:
 
 - `README.md`,
-- `config/config.example.yaml`,
-- `.env.example`, jeśli będzie potrzebne,
 - `docs/03_SESSION_AND_AUTH.md`,
-- `docs/06_DEPLOYMENT.md`,
+- `docs/05_INTEGRATIONS.md`,
+- `docs/07_TESTING_AND_SECURITY.md`,
 - `docs/08_ROADMAP.md`.
 
-Dodaj instrukcję:
+Dodaj przykłady:
 
-- instalacji przeglądarki Playwright,
-- uruchomienia trybu headed lokalnie,
-- wykonania ręcznego logowania,
-- przechowywania profilu,
-- uruchomienia kontenera z istniejącym profilem.
+```bash
+npm run session:login
+npm run session:check
+curl -X POST http://localhost:3000/api/v1/session/check
+```
 
-## Ograniczenia
+# Ograniczenia
 
 Nie implementuj jeszcze:
 
-- sprawdzania, czy użytkownik jest zalogowany,
-- rozpoznawania formularza logowania,
-- endpointu `POST /api/v1/session/check`,
-- otwierania feedu,
-- selektorów Stravy,
-- rozdawania Kudos,
+- skanowania feedu,
+- kart aktywności,
+- ID aktywności,
+- scrollowania,
+- trybu testowego Kudos,
+- przyznawania Kudos,
+- Run Coordinatora,
 - schedulera,
 - MQTT,
-- integracji Home Assistant,
+- Home Assistant,
 - bazy danych,
 - systemu pluginów,
-- własnego event busa,
 - automatycznego logowania,
-- przechowywania loginu lub hasła.
+- przechowywania hasła,
+- obchodzenia CAPTCHA lub challenge.
 
-Nie zmieniaj istniejącego endpointu `/health`, poza ewentualnym dodaniem bezpiecznej informacji o dostępności Browser Engine.
+Nie rozpoczynaj Etapu 5.
 
-## Kryteria akceptacji
+# Kryteria akceptacji
 
-Etap 3 jest zakończony, gdy:
+Etap 4 jest zakończony, gdy:
 
-- [ ] Playwright jest zainstalowany,
-- [ ] Chromium uruchamia się przez Browser Engine,
-- [ ] wykorzystywany jest `launchPersistentContext()`,
-- [ ] profil znajduje się w trwałym katalogu,
-- [ ] tryb headed działa lokalnie,
-- [ ] tryb headless działa w Dockerze,
-- [ ] istnieje komenda `npm run session:login`,
-- [ ] ręczne logowanie nie wymaga przechowywania hasła,
-- [ ] restart Browser Context zachowuje localStorage lub cookie,
-- [ ] screenshot diagnostyczny może zostać zapisany,
-- [ ] Browser Context zamyka się przy shutdownie,
-- [ ] równoległe użycie Browser Engine jest zablokowane,
+- [ ] istnieje Session Manager,
+- [ ] istnieje jawny model `SessionState`,
+- [ ] istnieje `SessionCheckResult`,
+- [ ] pusty profil zwraca `login_required`,
+- [ ] zalogowany profil zwraca `authenticated`,
+- [ ] challenge zwraca `verification_required`,
+- [ ] niejednoznaczny ekran nie jest uznawany za zalogowany,
+- [ ] Session Manager zawsze zamyka Browser Engine,
+- [ ] istnieje `POST /api/v1/session/check`,
+- [ ] istnieje `npm run session:check`,
+- [ ] logi nie zawierają danych sesji,
+- [ ] screenshot powstaje dla stanów nietypowych,
+- [ ] testy jednostkowe przechodzą,
+- [ ] testy integracyjne nie korzystają z internetu,
 - [ ] build przechodzi,
-- [ ] testy przechodzą,
 - [ ] kontener startuje,
-- [ ] istniejący healthcheck nadal odpowiada,
-- [ ] dokumentacja i checklista Etapu 3 są zaktualizowane.
+- [ ] healthcheck nadal odpowiada,
+- [ ] dokumentacja została zaktualizowana,
+- [ ] checklista Etapu 4 została odhaczona.
 
-## Definition of Done
+# Definition of Done
 
-Przed zakończeniem wykonaj:
+Wykonaj:
 
 ```bash
 npm run lint
 npm run format:check
 npm run build
 npm test
+npm run session:check
 docker compose build
 docker compose up -d
 curl http://localhost:3000/health
+curl -X POST http://localhost:3000/api/v1/session/check
 docker compose down
 ```
 
-Jeżeli nazwy skryptów w repozytorium są inne, użyj istniejących odpowiedników i wyjaśnij różnicę.
+Jeżeli `npm run session:check` wymaga istniejącego profilu lub zwróci kod `2`, jest to poprawne dla pustego profilu. Opisz wynik zamiast traktować go jako błąd implementacji.
 
-## Oczekiwany raport końcowy
+# Raport końcowy
 
 Po wykonaniu podaj:
 
-1. listę utworzonych i zmienionych plików,
-2. krótki opis architektury Browser Engine,
-3. komendy ręcznego logowania,
-4. sposób przeniesienia profilu do Dockera,
-5. wyniki lintowania, buildu i testów,
-6. wynik testu trwałości profilu,
-7. wynik budowania i uruchomienia kontenera,
-8. wynik healthchecku,
-9. checklistę Etapu 3,
-10. zauważone problemy lub decyzje wymagające uwagi.
+1. listę zmienionych plików,
+2. opis sposobu klasyfikacji sesji,
+3. użyte sygnały i selektory,
+4. wynik dla pustego profilu,
+5. wynik dla zalogowanego profilu, jeśli został przetestowany,
+6. wynik testów,
+7. wynik buildu,
+8. wynik kontenera i healthchecku,
+9. wynik endpointu session check,
+10. checklistę Etapu 4,
+11. problemy lub ryzyka.
 
-Nie rozpoczynaj Etapu 4.
+Nie rozpoczynaj Etapu 5.

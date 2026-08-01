@@ -60,12 +60,33 @@ Zwraca wynik ostatniego zadania.
 
 Wymusza sprawdzenie sesji bez rozdawania Kudos.
 
+Przykład:
+
+```bash
+curl -X POST http://localhost:3000/api/v1/session/check
+```
+
+Odpowiedź diagnostyczna może mieć HTTP `200` również dla `login_required`:
+
+```json
+{
+  "state": "login_required",
+  "checkedAt": "2026-08-02T00:00:00.000Z",
+  "currentUrl": "https://www.strava.com/login",
+  "reason": "login screen or login controls detected"
+}
+```
+
+Błąd techniczny zwraca `5xx` i bezpieczny wynik bez cookies, tokenów,
+localStorage ani HTML strony.
+
 ### Tryb logowania
 
 Tryb logowania w MVP powinien być komendą CLI, nie publicznym endpointem:
 
 ```bash
 npm run session:login
+npm run session:check
 ```
 
 ## 2. Uwierzytelnianie API

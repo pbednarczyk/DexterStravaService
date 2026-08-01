@@ -12,9 +12,11 @@
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
     "session:login": "tsx src/cli/session-login.ts",
+    "session:check": "tsx src/cli/session-check.ts",
     "test": "vitest run",
     "lint": "eslint .",
     "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "check:format": "prettier --check ."
   },
   "dependencies": {

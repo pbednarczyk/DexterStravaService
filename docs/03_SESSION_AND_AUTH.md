@@ -25,6 +25,18 @@ Na Etapie 3 komenda logowania nie sprawdza jeszcze, czy sesja jest poprawna. Jej
 zadaniem jest tylko otwarcie headed Chromium na trwałym profilu i umożliwienie
 operatorowi ręcznego logowania.
 
+Na Etapie 4 poprawność sesji sprawdza komenda:
+
+```bash
+npm run session:check
+```
+
+oraz endpoint:
+
+```bash
+curl -X POST http://localhost:3000/api/v1/session/check
+```
+
 ## 3. Wykrywanie sesji
 
 Nie należy opierać się na jednym kruchym selektorze.
@@ -35,12 +47,25 @@ Sesję uznajemy za poprawną, gdy jednocześnie:
 - nie ma formularza logowania,
 - istnieje element nawigacji lub feedu dostępny dla zalogowanego użytkownika.
 
+Implementacja używa `https://www.strava.com/dashboard` jako URL startowego.
+Stan `authenticated` wymaga co najmniej jednego silnego sygnału zalogowania
+(nawigacja użytkownika, feed albo element dostępny tylko po zalogowaniu) oraz
+drugiego niezależnego sygnału pomocniczego. Sam brak formularza logowania nie
+wystarcza do uznania sesji za poprawną.
+
 Sesję uznajemy za nieważną, gdy:
 
 - nastąpi przekierowanie do logowania,
 - pojawi się formularz logowania,
 - Strava zwróci stronę wymagającą ponownej weryfikacji,
 - oczekiwane elementy nie pojawią się w określonym czasie i URL wskazuje problem autentykacyjny.
+
+Stan `verification_required` obejmuje CAPTCHA, challenge bezpieczeństwa i
+ekrany dodatkowej weryfikacji. Serwis wykonuje wtedy screenshot diagnostyczny,
+zwraca status i kończy sprawdzanie bez prób obejścia zabezpieczeń.
+
+Stan niejednoznaczny jest klasyfikowany jako `error`, ponieważ brak pewności
+oznacza brak zgody na dalszą automatyzację.
 
 ## 4. Zachowanie przy wygaśnięciu
 
